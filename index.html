@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VSYN Scoring Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f0e;
+    --surface: #141716;
+    --surface2: #1a1e1c;
+    --border: rgba(255,255,255,0.07);
+    --border-hi: rgba(82,210,150,0.3);
+    --green: #52d296;
+    --green-dim: #2a6e4a;
+    --green-glow: rgba(82,210,150,0.12);
+    --text: #e8ede9;
+    --text-dim: #7a8c80;
+    --text-faint: #4a5a50;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+    --red: #e05c5c;
+    --amber: #e0a84a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .scanline {
+    position: fixed; inset: 0; pointer-events: none; z-index: 100;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  }
+
+  .wrap { width: 100%; max-width: 520px; }
+
+  header { text-align: center; margin-bottom: 2.5rem; padding-top: 1rem; }
+  .logo { font-family: var(--mono); font-size: 11px; color: var(--green); letter-spacing: 0.3em; margin-bottom: 6px; opacity: 0.7; }
+  h1 { font-family: var(--mono); font-size: 22px; font-weight: 400; letter-spacing: 0.15em; color: var(--text); }
+  .subtitle { font-size: 12px; color: var(--text-dim); margin-top: 6px; letter-spacing: 0.05em; font-weight: 300; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green-dim), transparent);
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--green);
+    letter-spacing: 0.2em;
+    margin-bottom: 12px;
+    opacity: 0.8;
+  }
+
+  select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2352d296' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+    transition: border-color 0.15s;
+  }
+  select:focus { outline: none; border-color: var(--green-dim); }
+  select option { background: #1a1e1c; }
+  select optgroup { color: var(--text-dim); font-size: 11px; }
+
+  .score-grid { display: flex; flex-direction: column; gap: 10px; }
+  .score-row { display: flex; align-items: center; gap: 12px; }
+  .score-label { font-size: 12px; color: var(--text-dim); width: 72px; flex-shrink: 0; letter-spacing: 0.05em; font-weight: 500; text-transform: uppercase; font-size: 11px; }
+  .score-btns { display: flex; gap: 6px; flex: 1; }
+  .score-btn {
+    flex: 1; padding: 9px 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-faint);
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 14px;
+    transition: all 0.1s;
+    text-align: center;
+  }
+  .score-btn:hover { border-color: var(--green-dim); color: var(--text-dim); }
+  .score-btn.selected { background: var(--green-glow); border-color: var(--green); color: var(--green); }
+
+  .divider { height: 1px; background: var(--border); margin: 1.25rem 0; }
+
+  .submit-btn {
+    width: 100%; padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    cursor: not-allowed;
+    transition: all 0.15s;
+  }
+  .submit-btn.ready {
+    border-color: var(--green);
+    color: var(--green);
+    cursor: pointer;
+    box-shadow: 0 0 20px var(--green-glow);
+  }
+  .submit-btn.ready:hover { background: var(--green-glow); }
+  .submit-btn:disabled { opacity: 0.4; }
+
+  .connect-btn {
+    width: 100%; padding: 12px;
+    background: transparent;
+    border: 1px solid rgba(66,133,244,0.4);
+    border-radius: 3px;
+    color: #7ab4f5;
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: all 0.15s;
+  }
+  .connect-btn:hover { background: rgba(66,133,244,0.08); border-color: rgba(66,133,244,0.7); }
+  .connect-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .connect-btn.connected { border-color: var(--green); color: var(--green); }
+
+  .google-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .status {
+    font-size: 12px; padding: 8px 12px;
+    border-radius: 3px; margin-top: 10px;
+    font-family: var(--mono); letter-spacing: 0.05em;
+    text-align: center;
+  }
+  .status.success { background: rgba(82,210,150,0.08); color: var(--green); border: 1px solid rgba(82,210,150,0.2); }
+  .status.error { background: rgba(224,92,92,0.08); color: var(--red); border: 1px solid rgba(224,92,92,0.2); }
+  .status.info { background: rgba(122,180,245,0.08); color: #7ab4f5; border: 1px solid rgba(122,180,245,0.2); }
+
+  .progress-wrap { margin-top: 10px; }
+  .progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-label { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .progress-pct { font-family: var(--mono); font-size: 11px; color: var(--green); }
+  .progress-bar { height: 3px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 0.4s ease; box-shadow: 0 0 8px var(--green); }
+
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 2px 8px;
+    border-radius: 2px; letter-spacing: 0.08em;
+  }
+  .badge.pending { background: rgba(224,168,74,0.1); color: var(--amber); border: 1px solid rgba(224,168,74,0.2); }
+  .badge.done { background: rgba(82,210,150,0.1); color: var(--green); border: 1px solid rgba(82,210,150,0.2); }
+
+  .member-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .member-meta span { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .card { animation: fadeIn 0.2s ease; }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+  <header>
+    <div class="logo">// VSYN ALLIANCE //</div>
+    <h1>SCORING TERMINAL</h1>
+    <p class="subtitle">Season evaluation — live Google Sheets sync</p>
+  </header>
+
+  <div class="card" id="auth-card">
+    <div class="card-label">01 — AUTHENTICATE</div>
+    <button class="connect-btn" id="connect-btn" onclick="startAuth()">
+      <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66 2.84z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Connect Google Sheet
+    </button>
+    <div id="auth-status"></div>
+  </div>
+
+  <div id="scoring-section" style="display:none;">
+    <div class="card">
+      <div class="card-label">02 — IDENTIFY YOURSELF</div>
+      <select id="leader-select" onchange="onLeaderChange()">
+        <option value="">— Select your name —</option>
+        <option value="Pete Venkman">Pete Venkman</option>
+        <option value="Fron">Fron</option>
+        <option value="Redman">Redman</option>
+        <option value="Keester">Keester</option>
+        <option value="WOPR">WOPR</option>
+        <option value="Metal">Metal</option>
+        <option value="MikeRotch">MikeRotch</option>
+        <option value="Cano">Cano</option>
+        <option value="HenryEddie">HenryEddie</option>
+      </select>
+    </div>
+
+    <div class="card" id="member-card" style="display:none;">
+      <div class="card-label">03 — SELECT MEMBER</div>
+      <select id="member-select" onchange="onMemberChange()">
+        <option value="">— Loading... —</option>
+      </select>
+      <div class="member-meta" id="member-meta"></div>
+      <div class="progress-wrap" id="progress-wrap" style="display:none;">
+        <div class="progress-meta">
+          <span class="progress-label" id="progress-label">0 of 0 scored</span>
+          <span class="progress-pct" id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="card" id="scores-card" style="display:none;">
+      <div class="card-label">04 — ASSIGN SCORES (1–5)</div>
+      <div class="score-grid">
+        <div class="score-row">
+          <span class="score-label">Events</span>
+          <div class="score-btns" id="events-btns"></div>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Social</span>
+          <div class="score-btns" id="social-btns"></div>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Power</span>
+          <div class="score-btns" id="power-btns"></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <button class="submit-btn" id="submit-btn" onclick="submitScores()" disabled>SUBMIT SCORES</button>
+      <div id="submit-status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID = '1JNcXOkCUW9m9GXZ1T0wRFmK1BWQ2NthE';
+const CLIENT_ID = '509553827395-rvp85qmrmqulagv39k1j9hpv79mdtunt.apps.googleusercontent.com';
+const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
+
+const LEADER_SHEET_MAP = {
+  'Pete Venkman': 'Pete Venkman',
+  'Fron': 'Fron',
+  'Redman': 'Redman',
+  'Keester': 'Keester',
+  'WOPR': 'WOPR',
+  'Metal': 'Metal',
+  'MikeRotch': 'MikeRotch',
+  'Cano': 'Cano',
+  'HenryEddie': 'HenryEddie'
+};
+
+let accessToken = null;
+let members = [];
+let scores = { events: null, social: null, power: null };
+let currentLeader = null;
+let currentMemberRow = null;
+
+function buildScoreBtns(containerId, category) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const b = document.createElement('button');
+    b.className = 'score-btn';
+    b.textContent = i;
+    b.onclick = () => selectScore(category, i, containerId);
+    c.appendChild(b);
+  }
+}
+
+function selectScore(category, val, containerId) {
+  scores[category] = val;
+  document.querySelectorAll('#' + containerId + ' .score-btn').forEach((b, i) => {
+    b.classList.toggle('selected', i + 1 === val);
+  });
+  checkSubmitReady();
+}
+
+function checkSubmitReady() {
+  const ready = scores.events && scores.social && scores.power && currentMemberRow;
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = !ready;
+  btn.className = ready ? 'submit-btn ready' : 'submit-btn';
+}
+
+function startAuth() {
+  const btn = document.getElementById('connect-btn');
+  btn.textContent = 'Opening sign-in...';
+  btn.disabled = true;
+
+  const tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) {
+        document.getElementById('auth-status').innerHTML =
+          '<div class="status error">Sign-in failed: ' + resp.error + '</div>';
+        btn.innerHTML = '<svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66 2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>Try again';
+        btn.disabled = false;
+        return;
+      }
+      accessToken = resp.access_token;
+      btn.textContent = '✓ CONNECTED';
+      btn.classList.add('connected');
+      document.getElementById('auth-status').innerHTML =
+        '<div class="status success">Sheet access granted</div>';
+      document.getElementById('scoring-section').style.display = 'block';
+    }
+  });
+  tokenClient.requestAccessToken({ prompt: 'select_account' });
+}
+
+async function onLeaderChange() {
+  currentLeader = document.getElementById('leader-select').value;
+  if (!currentLeader) return;
+  document.getElementById('member-card').style.display = 'block';
+  document.getElementById('scores-card').style.display = 'none';
+  document.getElementById('member-select').innerHTML = '<option>Loading...</option>';
+  document.getElementById('member-meta').innerHTML = '';
+  document.getElementById('progress-wrap').style.display = 'none';
+  await loadMembersForLeader(currentLeader);
+}
+
+async function loadMembersForLeader(leader) {
+  const sheetName = LEADER_SHEET_MAP[leader];
+  const range = encodeURIComponent("'" + sheetName + "'!A4:F103");
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + range;
+
+  try {
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const rows = data.values || [];
+    members = [];
+
+    rows.forEach((row, idx) => {
+      const rank = row[0] || '';
+      const name = row[1] || '';
+      if (!name) return;
+      const hasScores = (row[3] && row[3] !== '') || (row[4] && row[4] !== '') || (row[5] && row[5] !== '');
+      members.push({ rank, name, row: idx + 4, scored: !!hasScores });
+    });
+
+    const unscored = members.filter(m => !m.scored);
+    const scored = members.filter(m => m.scored);
+    const pct = members.length ? Math.round((scored.length / members.length) * 100) : 0;
+
+    const sel = document.getElementById('member-select');
+    sel.innerHTML = '<option value="">— Select a member —</option>';
+
+    if (unscored.length > 0) {
+      const grp1 = document.createElement('optgroup');
+      grp1.label = 'Needs scoring (' + unscored.length + ')';
+      unscored.forEach(m => {
+        const o = document.createElement('option');
+        o.value = JSON.stringify({ name: m.name, row: m.row, scored: false });
+        o.textContent = (m.rank ? '#' + m.rank + ' ' : '') + m.name;
+        grp1.appendChild(o);
+      });
+      sel.appendChild(grp1);
+    }
+
+    if (scored.length > 0) {
+      const grp2 = document.createElement('optgroup');
+      grp2.label = 'Already scored (' + scored.length + ')';
+      scored.forEach(m => {
+        const o = document.createElement('option');
+        o.value = JSON.stringify({ name: m.name, row: m.row, scored: true });
+        o.textContent = (m.rank ? '#' + m.rank + ' ' : '') + m.name + ' ✓';
+        grp2.appendChild(o);
+      });
+      sel.appendChild(grp2);
+    }
+
+    document.getElementById('progress-wrap').style.display = 'block';
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('progress-label').textContent = scored.length + ' of ' + members.length + ' scored';
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('member-meta').innerHTML =
+      '<span class="badge pending">' + unscored.length + ' remaining</span>' +
+      '<span class="badge done">' + scored.length + ' complete</span>';
+
+  } catch (e) {
+    document.getElementById('member-select').innerHTML = '<option>Error — check sheet access</option>';
+    document.getElementById('member-meta').innerHTML = '<div class="status error">' + e.message + '</div>';
+  }
+}
+
+function onMemberChange() {
+  const val = document.getElementById('member-select').value;
+  if (!val) { document.getElementById('scores-card').style.display = 'none'; return; }
+
+  const member = JSON.parse(val);
+  currentMemberRow = member.row;
+  scores = { events: null, social: null, power: null };
+
+  buildScoreBtns('events-btns', 'events');
+  buildScoreBtns('social-btns', 'social');
+  buildScoreBtns('power-btns', 'power');
+
+  document.getElementById('scores-card').style.display = 'block';
+  document.getElementById('submit-status').innerHTML = '';
+
+  if (member.scored) {
+    document.getElementById('member-meta').innerHTML =
+      '<span class="badge done">Already scored — will overwrite</span>';
+  }
+
+  checkSubmitReady();
+}
+
+async function submitScores() {
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'SAVING...';
+
+  const sheetName = LEADER_SHEET_MAP[currentLeader];
+  const rangeStr = "'" + sheetName + "'!D" + currentMemberRow + ":F" + currentMemberRow;
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' +
+    encodeURIComponent(rangeStr) + '?valueInputOption=USER_ENTERED';
+
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ range: rangeStr, majorDimension: 'ROWS', values: [[scores.events, scores.social, scores.power]] })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    document.getElementById('submit-status').innerHTML =
+      '<div class="status success">✓ Scores saved to sheet</div>';
+
+    await loadMembersForLeader(currentLeader);
+
+    setTimeout(() => {
+      document.getElementById('member-select').value = '';
+      document.getElementById('scores-card').style.display = 'none';
+      document.getElementById('submit-status').innerHTML = '';
+      currentMemberRow = null;
+      scores = { events: null, social: null, power: null };
+    }, 1500);
+
+  } catch (e) {
+    document.getElementById('submit-status').innerHTML =
+      '<div class="status error">Error: ' + e.message + '</div>';
+    btn.disabled = false;
+    btn.className = 'submit-btn ready';
+    btn.textContent = 'RETRY';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildScoreBtns('events-btns', 'events');
+  buildScoreBtns('social-btns', 'social');
+  buildScoreBtns('power-btns', 'power');
+});
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>
